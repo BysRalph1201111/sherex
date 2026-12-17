@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sherex — Packs de cortes</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="logo.png">
 <style>
   :root { --bg:#0e0e12; --card:#18181f; --line:#2a2a35; --txt:#f2f2f5; --mut:#9a9aab; --acc:#ffd400; --acc2:#ff2d6f; }
   * { box-sizing:border-box; }
@@ -37,6 +39,8 @@
   .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--acc2); color:#fff; padding:10px 16px;
            border-radius:10px; font-weight:600; opacity:0; transition:opacity .2s; pointer-events:none; }
   .toast.on { opacity:1; }
+  h1 { display:flex; align-items:center; justify-content:center; gap:12px; }
+  .logo { width:64px; height:64px; border-radius:50%; border:3px solid var(--acc); object-fit:cover; box-shadow:0 0 20px #ffd23f44; }
   .viral { position:absolute; left:8px; top:8px; font:800 13px system-ui,sans-serif; padding:4px 9px; border-radius:8px; color:#000; box-shadow:0 2px 8px #0008; }
   .viral.hi { background:#3ddc84; } .viral.mid { background:#ffd23f; } .viral.lo { background:#ff8a65; }
   .why { font-size:12px; color:var(--mut); }
@@ -46,7 +50,7 @@
 </head>
 <body>
 <header>
-  <h1>🐱 <span>Sherex</span></h1>
+  <h1><img class="logo" src="logo.png" alt=""> <span>Sherex</span></h1>
   <p>Os 2 packs mais recentes ficam aqui. Clique em baixar e poste 🚀</p>
 </header>
 <main id="app"><div class="empty">Carregando packs…</div></main>
