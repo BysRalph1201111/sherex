@@ -37,6 +37,11 @@
   .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--acc2); color:#fff; padding:10px 16px;
            border-radius:10px; font-weight:600; opacity:0; transition:opacity .2s; pointer-events:none; }
   .toast.on { opacity:1; }
+  .viral { position:absolute; left:8px; top:8px; font:800 13px system-ui,sans-serif; padding:4px 9px; border-radius:8px; color:#000; box-shadow:0 2px 8px #0008; }
+  .viral.hi { background:#3ddc84; } .viral.mid { background:#ffd23f; } .viral.lo { background:#ff8a65; }
+  .why { font-size:12px; color:var(--mut); }
+  .tip { background:#ffd23f14; border:1px solid #ffd23f55; border-radius:10px; padding:8px 10px; font-size:13px; line-height:1.35; }
+  .tip b { color:var(--acc); }
 </style>
 </head>
 <body>
@@ -62,7 +67,8 @@ async function load() {
   if (!OWNER || !REPO) { app.innerHTML = `<div class="err">Endereço do repositório não encontrado.</div>`; return; }
   let rels;
   try {
-    const r = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/releases?per_page=10`);
+    let r = await fetch(`packs.json?t=${Date.now()}`);
+    if (!r.ok) r = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/releases?per_page=10`);
     if (!r.ok) throw new Error(r.status);
     rels = (await r.json()).filter(x => !x.draft);
   } catch (e) { app.innerHTML = `<div class="err">Não consegui carregar os packs (${esc(e.message)}). Tente de novo daqui a pouco.</div>`; return; }
@@ -96,10 +102,12 @@ async function load() {
       const card = document.createElement("div");
       card.className = "card";
       card.innerHTML = `
-        <div class="thumb" style="background-image:url('${thumbs[base] || ""}')"><span class="dur">${fmtDur(m.dur)}</span></div>
+        <div class="thumb" style="background-image:url('${thumbs[base] || ""}')"><span class="dur">${fmtDur(m.dur)}</span>${m.score!=null ? `<span class="viral ${m.score>=8?"hi":m.score>=6?"mid":"lo"}" title="Chance de viralizar">🔥 ${String(m.score).replace(".",",")}/10</span>` : ""}</div>
         <div class="body">
           <div class="title">${esc(m.title || base)}</div>
           <div class="desc">${esc(m.desc || "")}</div>
+          ${m.why ? `<div class="why">🔥 ${esc(m.why)}</div>` : ""}
+          ${m.tip ? `<div class="tip"><b>💡 Dica:</b> ${esc(m.tip)}</div>` : ""}
           <div class="row">
             <a class="btn" href="${v.browser_download_url}" download>⬇ Baixar · ${mb(v.size)}</a>
             ${m.title ? `<button class="btn ghost" data-copy>📋 Legenda</button>` : ""}
