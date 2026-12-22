@@ -75,16 +75,18 @@ async function copy(t){ await navigator.clipboard.writeText(t); toast("Copiado!"
 // "Já postei" is shared between everyone: one public counter per video, odd = posted.
 const DB = "https://abacus.jasoncameron.dev", NS = "sherex-a7debd7623ad";
 const marks = [];
+const nap = ms => new Promise(ok => setTimeout(ok, ms));
 async function count(op, key) {
-  let r;
-  for (let i = 0; i < 5; i++) { // service allows 30 requests / 10 s: wait and retry when over it
-    r = await fetch(`${DB}/${op}/${NS}/${key}`, { cache:"no-store" });
-    if (r.status !== 429) break;
-    await new Promise(ok => setTimeout(ok, 2500 + Math.random() * 1500));
-  }
+  const r = await fetch(`${DB}/${op}/${NS}/${key}`, { cache:"no-store" });
   if (r.status === 404 && op === "get") return 0;
   if (!r.ok) throw new Error(r.status);
   return (await r.json()).value;
+}
+// Service allows 30 requests / 10 s and its 429 has no CORS header, so it looks like a network error: wait and retry.
+async function retry(fn) {
+  for (let i = 0; ; i++) {
+    try { return await fn(); } catch (e) { if (i >= 4) throw e; await nap(2500 + Math.random() * 1500); }
+  }
 }
 function paint(m) {
   m.card.classList.toggle("posted", m.on === true);
@@ -95,7 +97,7 @@ function paint(m) {
 async function sync(m) {
   if (m.busy) return;
   let on = null;
-  try { on = (await count("get", m.key)) % 2 === 1; } catch { on = m.on ?? null; }
+  try { on = (await retry(() => count("get", m.key))) % 2 === 1; } catch { on = m.on ?? null; }
   if (!m.busy) { m.on = on; paint(m); }
 }
 async function toggle(m) {
@@ -104,9 +106,12 @@ async function toggle(m) {
   const want = !m.on;
   m.busy = true; m.btn.disabled = true; m.btn.textContent = "Salvando…";
   try {
-    let v = await count("get", m.key);
-    if ((v % 2 === 1) !== want) v = await count("hit", m.key); // skip if the other person already did it
-    m.on = v % 2 === 1;
+    // re-read before every hit, so a retry (or the other person's click) never flips it twice
+    m.on = await retry(async () => {
+      let v = await count("get", m.key);
+      if ((v % 2 === 1) !== want) v = await count("hit", m.key);
+      return v % 2 === 1;
+    });
     toast(m.on ? "Marcado como postado ✅" : "Desmarcado");
   } catch { toast("Não salvou, tenta de novo"); }
   m.busy = false; m.btn.disabled = false; paint(m);
