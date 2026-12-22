@@ -39,6 +39,11 @@
   .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--acc2); color:#fff; padding:10px 16px;
            border-radius:10px; font-weight:600; opacity:0; transition:opacity .2s; pointer-events:none; }
   .toast.on { opacity:1; }
+  .post { width:100%; justify-content:center; background:transparent; color:var(--txt); border:2px dashed var(--line); }
+  .post:disabled { opacity:.6; cursor:wait; }
+  .card.posted { border-color:#3ddc84; }
+  .card.posted .post { background:#3ddc84; border:2px solid #3ddc84; color:#000; }
+  .card.posted .thumb { filter:grayscale(.7) brightness(.6); }
   h1 { display:flex; align-items:center; justify-content:center; gap:12px; }
   .logo { width:64px; height:64px; border-radius:50%; border:3px solid var(--acc); object-fit:cover; box-shadow:0 0 20px #ffd23f44; }
   .viral { position:absolute; left:8px; top:8px; font:800 13px system-ui,sans-serif; padding:4px 9px; border-radius:8px; color:#000; box-shadow:0 2px 8px #0008; }
@@ -51,7 +56,7 @@
 <body>
 <header>
   <h1><img class="logo" src="logo.png" alt=""> <span>Sherex</span></h1>
-  <p>Os 2 packs mais recentes ficam aqui. Clique em baixar e poste 🚀</p>
+  <p>Os 2 packs mais recentes ficam aqui. Baixe, poste e marque o que já foi 🚀</p>
 </header>
 <main id="app"><div class="empty">Carregando packs…</div></main>
 <div class="toast" id="toast"></div>
@@ -66,6 +71,42 @@ const mb = b => (b / 1048576).toFixed(0) + " MB";
 const fmtDur = s => s ? `${Math.floor(s/60)}:${String(Math.round(s%60)).padStart(2,"0")}` : "";
 function toast(t){ const el=document.getElementById("toast"); el.textContent=t; el.classList.add("on"); setTimeout(()=>el.classList.remove("on"),1600); }
 async function copy(t){ await navigator.clipboard.writeText(t); toast("Copiado!"); }
+
+// "Já postei" is shared between everyone: one public counter per video, odd = posted.
+const DB = "https://abacus.jasoncameron.dev", NS = "sherex-a7debd7623ad";
+const marks = [];
+async function count(op, key) {
+  const r = await fetch(`${DB}/${op}/${NS}/${key}`, { cache:"no-store" });
+  if (r.status === 404 && op === "get") return 0;
+  if (!r.ok) throw new Error(r.status);
+  return (await r.json()).value;
+}
+function paint(m) {
+  m.card.classList.toggle("posted", m.on === true);
+  m.btn.textContent = m.on == null ? "⚠ Sem conexão com as marcações" : m.on ? "✅ Já postado" : "☐ Marcar como postado";
+  const g = marks.filter(x => x.sec === m.sec);
+  m.sec.querySelector("[data-n]").textContent = ` · ✅ ${g.filter(x => x.on).length}/${g.length} postados`;
+}
+async function sync(m) {
+  if (m.busy) return;
+  let on = null;
+  try { on = (await count("get", m.key)) % 2 === 1; } catch { on = m.on ?? null; }
+  if (!m.busy) { m.on = on; paint(m); }
+}
+async function toggle(m) {
+  if (m.busy) return;
+  if (m.on == null) { await sync(m); return; }
+  const want = !m.on;
+  m.busy = true; m.btn.disabled = true;
+  try {
+    let v = await count("get", m.key);
+    if ((v % 2 === 1) !== want) v = await count("hit", m.key); // skip if the other person already did it
+    m.on = v % 2 === 1;
+    toast(m.on ? "Marcado como postado ✅" : "Desmarcado");
+  } catch { toast("Não salvou, tenta de novo"); }
+  m.busy = false; m.btn.disabled = false; paint(m);
+}
+const syncAll = () => { if (!document.hidden) marks.forEach(sync); };
 
 async function load() {
   if (!OWNER || !REPO) { app.innerHTML = `<div class="err">Endereço do repositório não encontrado.</div>`; return; }
@@ -94,7 +135,7 @@ async function load() {
       <div class="pack-head">
         <div>
           <h2>${esc(rel.name || rel.tag_name)}<span class="badge ${i ? "old" : ""}">${i ? "ANTERIOR" : "NOVO"}</span></h2>
-          <div class="meta">${date} · ${vids.length} vídeos · ${mb(total)}</div>
+          <div class="meta">${date} · ${vids.length} vídeos · ${mb(total)}<span data-n></span></div>
         </div>
         <button class="btn" data-all>⬇ Baixar todos</button>
       </div>
@@ -116,7 +157,11 @@ async function load() {
             <a class="btn" href="${v.browser_download_url}" download>⬇ Baixar · ${mb(v.size)}</a>
             ${m.title ? `<button class="btn ghost" data-copy>📋 Legenda</button>` : ""}
           </div>
+          <button class="btn post">Carregando…</button>
         </div>`;
+      const mk = { card, sec, btn: card.querySelector(".post"), key: `${rel.tag_name}-${base.split("-")[0]}` };
+      mk.btn.onclick = () => toggle(mk);
+      marks.push(mk);
       const cb = card.querySelector("[data-copy]");
       if (cb) cb.onclick = () => copy(`${m.title}\n\n${m.desc}`);
       grid.appendChild(card);
@@ -131,6 +176,8 @@ async function load() {
     };
     app.appendChild(sec);
   }
+  syncAll();
+  setInterval(syncAll, 60000);
 }
 load();
 </script>
